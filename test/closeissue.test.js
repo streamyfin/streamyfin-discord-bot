@@ -35,6 +35,7 @@ for (const [name, content] of [
   ['a link to a comment', 'https://github.com/streamyfin/streamyfin/issues/12#issuecomment-5'],
   ['another case', 'https://github.com/Streamyfin/Streamyfin/issues/12'],
   ['a link that ends a sentence', 'It is https://github.com/streamyfin/streamyfin/issues/12.'],
+  ['a link in bold', '**https://github.com/streamyfin/streamyfin/issues/12**!'],
   ['a second link in the message', 'https://example.com and https://github.com/streamyfin/streamyfin/issues/12'],
 ]) {
   test(`closes the issue from ${name}`, async () => {
@@ -47,6 +48,9 @@ for (const [name, content] of [
   ['GitHub as a user name', 'https://github.com@example.net/streamyfin/streamyfin/issues/99'],
   ['GitHub in the query', 'https://example.net/issues/99?from=https://github.com'],
   ['another repository', 'https://github.com/someone/else/issues/99'],
+  ['a number followed by a word', 'https://github.com/streamyfin/streamyfin/issues/99-foo'],
+  ['a decimal number', 'https://github.com/streamyfin/streamyfin/issues/99.5'],
+  ['a number followed by an encoded space', 'https://github.com/streamyfin/streamyfin/issues/99%20x'],
   ['words around a link', 'https://github.com is down, see /issues/99'],
 ]) {
   test(`skips ${name}`, async () => {
