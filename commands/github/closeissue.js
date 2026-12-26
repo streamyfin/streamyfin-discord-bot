@@ -1,5 +1,6 @@
 import { SlashCommandBuilder, ChannelType, MessageFlags } from 'discord.js';
 import axios from 'axios';
+import { findIssueNumber } from '../../issueLink.js';
 
 export default {
   data: new SlashCommandBuilder()
@@ -45,25 +46,18 @@ export default {
 
     try {
       const messages = await thread.messages.fetch({ limit: 100 });
-      const githubLinkMessage = messages.find(
-        (msg) => msg.content.includes("https://github.com") && msg.content.includes("/issues/")
-      );
+      const { repoOrg, repoName } = interaction.client;
+      const issueNumber = messages
+        .map((msg) => findIssueNumber(msg.content, repoOrg, repoName))
+        .find(Boolean);
 
-      if (!githubLinkMessage) {
+      if (!issueNumber) {
         await interaction.reply({ content: "❌ No GitHub link found in the thread.", flags: MessageFlags.Ephemeral });
         return;
       }
 
-      const issueUrlMatch = githubLinkMessage.content.match(/\/issues\/(\d+)/);
-      if (!issueUrlMatch) {
-        await interaction.reply({ content: "❌ Invalid GitHub link in the thread.", flags: MessageFlags.Ephemeral });
-        return;
-      }
-
-      const issueNumber = issueUrlMatch[1];
-
       await axios.patch(
-        `${GITHUB_API_BASE}/repos/${interaction.client.repoOrg}/${interaction.client.repoName}/issues/${issueNumber}`,
+        `${GITHUB_API_BASE}/repos/${repoOrg}/${repoName}/issues/${issueNumber}`,
         { state, state_reason: stateReason },
         { headers: { Authorization: `token ${interaction.client.githubToken}` } }
       );
