@@ -18,7 +18,7 @@ export default {
         const starCount = repoResponse.data.stargazers_count;
         let embed =  {
             title: "Streamyfin's info",
-            color: 0x6A0DAD,
+            color: 0x9334E9,
             description: repoResponse.data.description,
             thumbnail: {
                 url: repoResponse.data.organization.avatar_url
@@ -69,7 +69,7 @@ export default {
         let collector = msg.createMessageComponentCollector({ filter, max: 1, errors: ["time"], time: 120000 });
         collector.on("collect", (interaction) => {
             embed = {
-                color: 0x6A0DAD,
+                color: 0x9334E9,
                 title: "📈 Contribution Overview",
                 description: mapped,
                 thumbnail: {

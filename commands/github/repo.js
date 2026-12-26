@@ -20,7 +20,7 @@ export default {
                 if (!repo.exists) return interaction.reply("Repo does not exist under Streamyfin")
                 const embed = {
                     title: `Repository: ${repo.data.name}`,
-                    color: 0x6A0DAD,
+                    color: 0x9334E9,
                     description: repo.data.description || "No description.",
                     thumbnail: {
                         url: repo.data.owner.avatar_url
@@ -78,7 +78,7 @@ export default {
             if (repo) {
                 const embed = {
                     title: `Repository: ${repo.name}`,
-                    color: 0x6A0DAD,
+                    color: 0x9334E9,
                     description: repo.description || "No description.",
                     thumbnail: {
                         url: repo.owner.avatar_url
