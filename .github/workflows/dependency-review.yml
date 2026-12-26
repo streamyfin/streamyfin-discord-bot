@@ -1,0 +1,17 @@
+name: Dependency review
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: dependency-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Dependency review
+    uses: streamyfin/.github/.github/workflows/dependency-review.yml@25c5725bb60097b25a6922f75f1204e5e6a8fac7 # main
+    permissions:
+      contents: read

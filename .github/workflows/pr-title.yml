@@ -1,0 +1,43 @@
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: PR title
+    uses: streamyfin/.github/.github/workflows/pr-title.yml@25c5725bb60097b25a6922f75f1204e5e6a8fac7 # main
+    permissions:
+      pull-requests: read
+    with:
+      # Same list as commitlint.config.cjs, or a squash merge could fail Commit Lint on main.
+      types: |
+        chore
+        feat
+        fix
+        docs
+        style
+        refactor
+        perf
+        test
+        release
+
+  length:
+    name: Title length
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A squash merge adds the number to the title, and commitlint stops at 100 characters.
+      - name: Count the title with its number
+        env:
+          HEADER: ${{ github.event.pull_request.title }} (#${{ github.event.pull_request.number }})
+        run: |
+          echo "${#HEADER} characters, 100 at most: $HEADER"
+          [ "${#HEADER}" -le 100 ]

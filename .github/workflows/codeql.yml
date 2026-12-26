@@ -1,0 +1,25 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "37 4 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: CodeQL
+    uses: streamyfin/.github/.github/workflows/codeql.yml@25c5725bb60097b25a6922f75f1204e5e6a8fac7 # main
+    permissions:
+      contents: read
+      security-events: write
+    with:
+      languages: '["javascript-typescript", "actions"]'
