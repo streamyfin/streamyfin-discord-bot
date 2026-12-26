@@ -28,3 +28,16 @@ jobs:
         perf
         test
         release
+
+  length:
+    name: Title length
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A squash merge adds the number to the title, and commitlint stops at 100 characters.
+      - name: Count the title with its number
+        env:
+          HEADER: ${{ github.event.pull_request.title }} (#${{ github.event.pull_request.number }})
+        run: |
+          echo "${#HEADER} characters, 100 at most: $HEADER"
+          [ "${#HEADER}" -le 100 ]
