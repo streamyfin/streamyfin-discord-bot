@@ -68,6 +68,13 @@ async function registerCommands() {
   }
 }
 
+// Discord can refuse this answer too. Nothing catches an error after this one: it would stop the bot.
+async function answerError(interaction, content) {
+  const answer = { content, flags: MessageFlags.Ephemeral };
+  if (interaction.replied || interaction.deferred) await interaction.followUp(answer).catch(() => {});
+  else await interaction.reply(answer).catch(() => {});
+}
+
 async function handleCommand(interaction) {
   const command = client.commands.get(interaction.commandName);
   if (!command) return;
@@ -76,17 +83,7 @@ async function handleCommand(interaction) {
     await command.run(interaction);
   } catch (error) {
     console.error(error);
-    if (interaction.replied || interaction.deferred) {
-      await interaction.followUp({
-        content: 'There was an error while executing this command!',
-        flags: MessageFlags.Ephemeral,
-      }).catch(() => {});
-    } else {
-      await interaction.reply({
-        content: 'There was an error while executing this command!',
-        flags: MessageFlags.Ephemeral,
-      }).catch(() => {});
-    }
+    await answerError(interaction, 'There was an error while executing this command!');
   }
 }
 
@@ -97,7 +94,7 @@ async function handleReportButton(interaction) {
   try {
     const member = await guild.members.fetch(user.id);
     if (!member.permissions.has('ManageMessages')) {
-      return interaction.reply({
+      return await interaction.reply({
         content: 'You do not have permission to resolve this report.',
         flags: MessageFlags.Ephemeral,
       });
@@ -116,10 +113,7 @@ async function handleReportButton(interaction) {
     });
   } catch (error) {
     console.error(error);
-    await interaction.reply({
-      content: 'There was an error while resolving this report!',
-      flags: MessageFlags.Ephemeral,
-    });
+    await answerError(interaction, 'There was an error while resolving this report!');
   }
 }
 
@@ -131,10 +125,7 @@ async function handleReportModal(interaction) {
     await command.run(interaction);
   } catch (error) {
     console.error(error);
-    await interaction.reply({
-      content: 'There was an error while submitting your report!',
-      flags: MessageFlags.Ephemeral,
-    });
+    await answerError(interaction, 'There was an error while submitting your report!');
   }
 }
 
