@@ -15,6 +15,8 @@ export default {
         .addStringOption(option =>
             option.setName('text')
                 .setDescription('What should I remind you about?')
+                // The reminder must fit in the 2000 characters of a Discord message.
+                .setMaxLength(1900)
                 .setRequired(true))
         .addIntegerOption(option =>
             option.setName('time')
@@ -69,29 +71,21 @@ export default {
                 channelId: interaction.channelId
             };
 
-            await redisClient.hSet(
-                `reminder:${userId}:${reminderTime}`,
-                reminder
-            );
+            // reminders.js reads it back and sends it when it is due.
+            const key = `reminder:${userId}:${reminderTime}`;
+            await redisClient.hSet(key, reminder);
 
             const timeString = `${timeAmount} ${timeUnit}`;
-            await interaction.reply({
-                content: `✅ I will remind you about ${text} in ${timeString}`,
-                flags: MessageFlags.Ephemeral
-            });
-
-            setTimeout(async () => {
-                try {
-                    const channel = await interaction.client.channels.fetch(reminder.channelId);
-                    await channel.send({
-                        content: `<@${userId}> Reminder: ${text}`,
-                        allowedMentions: { parse: [] },
-                    });
-                    await redisClient.del(`reminder:${userId}:${reminderTime}`);
-                } catch (error) {
-                    console.error('Error sending reminder:', error);
-                }
-            }, ms);
+            try {
+                await interaction.reply({
+                    content: `✅ I will remind you about ${text} in ${timeString}`,
+                    flags: MessageFlags.Ephemeral
+                });
+            } catch (error) {
+                // The person did not see a confirmation, so do not surprise them later.
+                await redisClient.del(key);
+                throw error;
+            }
         } catch (error) {
             console.error('Error setting reminder:', error);
             await interaction.reply({
