@@ -43,17 +43,17 @@ export default {
         if (!logChannel) {
           return interaction.reply({
             content: 'Moderation log channel not found.',
-            MessageFlags: MessageFlags.Ephemeral,
+            flags: MessageFlags.Ephemeral,
           });
         }
 
         const embed = new EmbedBuilder()
           .setTitle('🚨 Message Reported')
-          .setDescription(`A message was reported by **${interaction.user.tag}**.`)
+          // A message can have 4000 characters: too long for a field (1024), not for the description (4096).
+          .setDescription(`A message was reported by **${interaction.user.tag}**:\n\n${reportedMessage.content || '*[No content]*'}`)
           .addFields(
             { name: 'Reported User', value: `<@${reportedMessage.author.id}>`, inline: true },
             { name: 'Channel', value: `<#${reportedMessage.channel.id}>`, inline: true },
-            { name: 'Message Content', value: reportedMessage.content || '*[No content]*' },
             { name: 'Reason', value: reason }, 
             { name: 'Message ID', value: reportedMessage.id, inline: true },
             {
@@ -89,7 +89,7 @@ export default {
         console.error('Error reporting message:', error);
         await interaction.reply({
           content: '❌ An error occurred while reporting the message.',
-          MessageFlags: MessageFlags.Ephemeral,
+          flags: MessageFlags.Ephemeral,
         });
       }
       return;
@@ -105,6 +105,7 @@ export default {
       .setLabel('Reason for the report ')
       .setStyle(TextInputStyle.Paragraph)
       .setRequired(true)
+      .setMaxLength(1024) // The reason goes into an embed field.
       .setPlaceholder('please describe the reason for your report...');
 
     const actionRow = new ActionRowBuilder().addComponents(reasonInput);
