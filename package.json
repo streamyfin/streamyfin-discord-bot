@@ -4,7 +4,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "node --test",
+    "test": "node --test --test-force-exit",
     "changelog": "conventional-changelog -p angular -i CHANGELOG.md"
   },
   "keywords": [],

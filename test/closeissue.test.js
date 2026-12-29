@@ -62,3 +62,8 @@ for (const [name, content] of [
     assert.match(alone.reply, /No GitHub link found/);
   });
 }
+
+test('takes the newest of two valid links', async () => {
+  const link = (number) => `https://github.com/streamyfin/streamyfin/issues/${number}`;
+  assert.equal((await closeFrom(link(12), link(34))).url, api(12));
+});
