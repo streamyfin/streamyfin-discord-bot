@@ -13,6 +13,9 @@ export default {
     
     if (interaction.isModalSubmit && interaction.isModalSubmit()) {
       try {
+        // Answer first: Redis and the moderation channel can take more than the 3 seconds that Discord allows.
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
         const [_, messageId] = interaction.customId.split('report_modal_');
         const reportedMessage = await interaction.channel.messages.fetch(messageId);
         const reason = interaction.fields.getTextInputValue('report_reason');
@@ -41,10 +44,8 @@ export default {
         const logChannel = interaction.guild.channels.cache.get(logChannelId);
 
         if (!logChannel) {
-          return interaction.reply({
-            content: 'Moderation log channel not found.',
-            flags: MessageFlags.Ephemeral,
-          });
+          await interaction.editReply({ content: 'Moderation log channel not found.' });
+          return;
         }
 
         const embed = new EmbedBuilder()
@@ -81,16 +82,12 @@ export default {
           components: [actionRow]
         });
 
-        await interaction.reply({
-          content: '✅ Your report has been sent to the moderators.',
-          flags: MessageFlags.Ephemeral ,
-        });
+        await interaction.editReply({ content: '✅ Your report has been sent to the moderators.' });
       } catch (error) {
         console.error('Error reporting message:', error);
-        await interaction.reply({
-          content: '❌ An error occurred while reporting the message.',
-          flags: MessageFlags.Ephemeral,
-        });
+        const content = '❌ An error occurred while reporting the message.';
+        if (interaction.deferred) await interaction.editReply({ content });
+        else await interaction.reply({ content, flags: MessageFlags.Ephemeral });
       }
       return;
     }
