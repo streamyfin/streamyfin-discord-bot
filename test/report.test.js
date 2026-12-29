@@ -12,6 +12,7 @@ let sent;
 let replies;
 let late; // More than 3 seconds have passed: Discord refuses a first answer.
 let down; // Discord refuses every answer.
+let lost; // How many edits Discord refuses before it accepts one.
 
 // index.js signs in as soon as it is imported. Keep its client, and give it the interactions here.
 let client;
@@ -34,7 +35,7 @@ function answers() {
     if (down || late || interaction.deferred || interaction.replied) throw new Error('Unknown interaction');
   };
   const next = (interaction) => {
-    if (down || !(interaction.deferred || interaction.replied)) throw new Error('Unknown Webhook');
+    if (down || lost-- > 0 || !(interaction.deferred || interaction.replied)) throw new Error('Unknown Webhook');
   };
   return {
     deferred: false,
@@ -82,6 +83,7 @@ beforeEach(() => {
   replies = [];
   late = false;
   down = false;
+  lost = 0;
   process.env.MOD_LOG_CHANNEL_ID = id;
   mock.method(console, 'error', () => {});
   mock.method(redisClient, 'set', async () => 'OK');
@@ -162,6 +164,14 @@ test('a report that Discord does not let us answer is not sent, and the bot stay
 test('the bot stays up when Discord refuses every answer after the report is sent', async () => {
   await assert.doesNotReject(submit({ send: async (message) => { sent.push(message); down = true; } }));
   assert.equal(sent.length, 1);
+});
+
+test('a report that was sent is never announced as failed', async () => {
+  lost = 1;
+  await submit();
+  assert.equal(sent.length, 1);
+  assert.deepEqual(replies, []);
+  assert.equal(console.error.mock.callCount(), 1);
 });
 
 for (const moderator of [true, false]) {

@@ -82,7 +82,9 @@ export default {
           components: [actionRow]
         });
 
-        await interaction.editReply({ content: '✅ Your report has been sent to the moderators.' });
+        // The moderators have the report: a refused confirmation is not a failed report.
+        await interaction.editReply({ content: '✅ Your report has been sent to the moderators.' })
+          .catch((error) => console.error('Error confirming the report:', error));
       } catch (error) {
         console.error('Error reporting message:', error);
         const content = '❌ An error occurred while reporting the message.';
