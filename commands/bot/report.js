@@ -43,7 +43,7 @@ export default {
         if (!logChannel) {
           return interaction.reply({
             content: 'Moderation log channel not found.',
-            MessageFlags: MessageFlags.Ephemeral,
+            flags: MessageFlags.Ephemeral,
           });
         }
 
@@ -89,7 +89,7 @@ export default {
         console.error('Error reporting message:', error);
         await interaction.reply({
           content: '❌ An error occurred while reporting the message.',
-          MessageFlags: MessageFlags.Ephemeral,
+          flags: MessageFlags.Ephemeral,
         });
       }
       return;

@@ -74,3 +74,16 @@ test('the form does not accept a reason longer than an embed field', async () =>
   await report.run({ targetId: id, showModal: async (shown) => { modal = shown.toJSON(); } });
   assert.equal(modal.components[0].components[0].max_length, REASON_MAX);
 });
+
+test('only the reporter sees that the moderation channel is missing', async () => {
+  await submit({ channels: [] });
+  assert.match(replies[0].content, /channel not found/);
+  assert.equal(replies[0].flags, MessageFlags.Ephemeral);
+});
+
+test('only the reporter sees that the report could not be sent', async () => {
+  await submit({ send: async () => { throw new Error('Missing Access'); } });
+  assert.equal(replies.length, 1);
+  assert.match(replies[0].content, /An error occurred/);
+  assert.equal(replies[0].flags, MessageFlags.Ephemeral);
+});
