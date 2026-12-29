@@ -15,6 +15,8 @@ export default {
         .addStringOption(option =>
             option.setName('text')
                 .setDescription('What should I remind you about?')
+                // The reminder must fit in the 2000 characters of a Discord message.
+                .setMaxLength(1900)
                 .setRequired(true))
         .addIntegerOption(option =>
             option.setName('time')
@@ -69,35 +71,27 @@ export default {
                 channelId: interaction.channelId
             };
 
-            await redisClient.hSet(
-                `reminder:${userId}:${reminderTime}`,
-                reminder
-            );
+            // Answer first: if Discord does not accept it, nothing is stored.
+            // It also gives Redis more than the 3 seconds that Discord allows.
+            await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+            // reminders.js reads it back and sends it when it is due.
+            const key = `reminder:${userId}:${reminderTime}`;
+            await redisClient.hSet(key, reminder);
 
             const timeString = `${timeAmount} ${timeUnit}`;
-            await interaction.reply({
-                content: `✅ I will remind you about ${text} in ${timeString}`,
-                flags: MessageFlags.Ephemeral
-            });
-
-            setTimeout(async () => {
-                try {
-                    const channel = await interaction.client.channels.fetch(reminder.channelId);
-                    await channel.send({
-                        content: `<@${userId}> Reminder: ${text}`,
-                        allowedMentions: { parse: [] },
-                    });
-                    await redisClient.del(`reminder:${userId}:${reminderTime}`);
-                } catch (error) {
-                    console.error('Error sending reminder:', error);
-                }
-            }, ms);
+            try {
+                await interaction.editReply({ content: `✅ I will remind you about ${text} in ${timeString}` });
+            } catch (error) {
+                // The person did not see a confirmation, so do not surprise them later.
+                await redisClient.del(key);
+                throw error;
+            }
         } catch (error) {
             console.error('Error setting reminder:', error);
-            await interaction.reply({
-                content: '❌ An error occurred while setting the reminder.',
-                flags: MessageFlags.Ephemeral
-            });
+            const content = '❌ An error occurred while setting the reminder.';
+            if (interaction.deferred) await interaction.editReply({ content });
+            else await interaction.reply({ content, flags: MessageFlags.Ephemeral });
         }
     }
 };
