@@ -39,12 +39,13 @@ export async function sendDueReminders(client) {
 
 // The key is reminder:<userId>:<time in ms>.
 async function handleReminder(client, key) {
-  const lateBy = Date.now() - Number(key.split(':')[2]);
+  const dueAt = Number(key.split(':')[2]);
+  const lateBy = Date.now() - dueAt;
   if (lateBy < 0) return;
 
   // A key without a valid time gives NaN, and is deleted here too.
   if (lateBy <= DROP_AFTER_MS && !sentKeys.has(key)) {
-    await sendReminder(client, key, lateBy);
+    await sendReminder(client, key, dueAt, lateBy);
     sentKeys.add(key);
   }
   await redisClient.del(key);
@@ -52,7 +53,7 @@ async function handleReminder(client, key) {
 }
 
 // Returns without an error when trying again is useless, so that the key is deleted.
-async function sendReminder(client, key, lateBy) {
+async function sendReminder(client, key, dueAt, lateBy) {
   try {
     const { userId, channelId, text } = await redisClient.hGetAll(key);
     if (!userId || !channelId || !text) {
@@ -66,12 +67,14 @@ async function sendReminder(client, key, lateBy) {
       return;
     }
 
-    const dueAt = Math.floor((Date.now() - lateBy) / 1000);
-    const late = lateBy > LATE_AFTER_MS ? `\n-# Sorry, this is late. It was due <t:${dueAt}:f>.` : '';
+    const start = `<@${userId}> Reminder: `;
+    const late = lateBy > LATE_AFTER_MS ? `\n-# Sorry, this is late. It was due <t:${Math.floor(dueAt / 1000)}:f>.` : '';
     await channel.send({
-      content: `<@${userId}> Reminder: ${text}${late}`.slice(0, 2000),
+      // Reminders stored before the 1900 character limit can be too long. Cut their text only.
+      content: start + text.slice(0, 2000 - start.length - late.length) + late,
       allowedMentions: { users: [userId] },
       // If an answer of Discord is lost, the next check sends again and Discord drops the repeat.
+      // Discord remembers a nonce for a few minutes only: after a longer outage, the reminder can be posted twice.
       nonce: key.slice(-25),
       enforceNonce: true,
     });

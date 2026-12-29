@@ -71,16 +71,17 @@ export default {
                 channelId: interaction.channelId
             };
 
+            // Answer first: if Discord does not accept it, nothing is stored.
+            // It also gives Redis more than the 3 seconds that Discord allows.
+            await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
             // reminders.js reads it back and sends it when it is due.
             const key = `reminder:${userId}:${reminderTime}`;
             await redisClient.hSet(key, reminder);
 
             const timeString = `${timeAmount} ${timeUnit}`;
             try {
-                await interaction.reply({
-                    content: `✅ I will remind you about ${text} in ${timeString}`,
-                    flags: MessageFlags.Ephemeral
-                });
+                await interaction.editReply({ content: `✅ I will remind you about ${text} in ${timeString}` });
             } catch (error) {
                 // The person did not see a confirmation, so do not surprise them later.
                 await redisClient.del(key);
@@ -88,10 +89,9 @@ export default {
             }
         } catch (error) {
             console.error('Error setting reminder:', error);
-            await interaction.reply({
-                content: '❌ An error occurred while setting the reminder.',
-                flags: MessageFlags.Ephemeral
-            });
+            const content = '❌ An error occurred while setting the reminder.';
+            if (interaction.deferred) await interaction.editReply({ content });
+            else await interaction.reply({ content, flags: MessageFlags.Ephemeral });
         }
     }
 };

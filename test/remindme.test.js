@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { DiscordAPIError } from 'discord.js';
+import { DiscordAPIError, MessageFlags } from 'discord.js';
 import remindme from '../commands/bot/remindme.js';
 import redisClient from '../redisClient.js';
 import { sendDueReminders, startReminders } from '../reminders.js';
@@ -23,15 +23,19 @@ function storeReminder(dueIn, fields = {}) {
   return key;
 }
 
-function remind(time, unit, reply = async () => {}) {
+function remind(time, unit, replies = {}) {
   const options = { time, unit, text: 'tea' };
   return remindme.run({
+    deferred: false,
+    async deferReply() { this.deferred = true; },
+    reply: async () => {},
+    editReply: async () => {},
     options: { getInteger: (name) => options[name], getString: (name) => options[name] },
     user: { id: '4' },
     channelId: '2',
     channel: { guild: { members: { me: {} } }, permissionsFor: () => new Set(['ViewChannel', 'SendMessages']) },
     client,
-    reply,
+    ...replies,
   });
 }
 
@@ -97,13 +101,48 @@ test('sends what /remindme stored, when its time comes', async () => {
   assert.equal(sent.length, 1);
 });
 
-test('forgets the reminder when the confirmation fails', async () => {
-  const replies = [];
-  await remind(5, 'minutes', async ({ content }) => {
-    replies.push(content);
-    if (replies.length === 1) throw discordError(400, 50035);
+test('stores nothing when Discord does not accept the answer to the command', async () => {
+  const refuse = async () => { throw discordError(404, 10062); };
+  await assert.rejects(remind(5, 'minutes', { deferReply: refuse, reply: refuse }));
+  assert.equal(redisClient.hSet.mock.callCount(), 0);
+});
+
+test('answers Discord before it waits for Redis, and confirms after', async () => {
+  const steps = [];
+  const { hSet } = redisClient;
+  mock.method(redisClient, 'hSet', async (...args) => {
+    steps.push('store');
+    await hSet(...args);
   });
-  assert.match(replies[1], /An error occurred/);
+  await remind(5, 'minutes', {
+    async deferReply({ flags }) {
+      assert.equal(flags, MessageFlags.Ephemeral);
+      this.deferred = true;
+      steps.push('defer');
+    },
+    reply: async () => steps.push('reply'),
+    editReply: async ({ content }) => steps.push(content),
+  });
+  assert.deepEqual(steps, ['defer', 'store', '✅ I will remind you about tea in 5 minutes']);
+});
+
+test('says so when Redis cannot store the reminder', async () => {
+  const answers = [];
+  redisClient.hSet.mock.mockImplementationOnce(async () => { throw new Error('Socket closed unexpectedly'); });
+  await remind(5, 'minutes', { editReply: async ({ content }) => answers.push(content) });
+  assert.equal(answers.length, 1);
+  assert.match(answers[0], /An error occurred/);
+});
+
+test('forgets the reminder when the confirmation fails', async () => {
+  const answers = [];
+  await remind(5, 'minutes', {
+    editReply: async ({ content }) => {
+      answers.push(content);
+      if (answers.length === 1) throw discordError(400, 50035);
+    },
+  });
+  assert.match(answers[1], /An error occurred/);
   assert.equal(store.size, 0);
 });
 
@@ -113,11 +152,24 @@ test('says when a reminder is late', async () => {
   assert.match(sent[0].content, /^<@4> Reminder: tea\n.*late/);
 });
 
-test('keeps a long late reminder within the 2000 characters of Discord', async () => {
+test('gives the stored time when it is late, even if Discord is slow', async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const dueAt = Number(storeReminder(-DAY).split(':')[2]);
+  const { fetch } = client.channels;
+  client.channels.fetch = async (id) => {
+    mock.timers.setTime(Date.now() + 2 * MINUTE);
+    return fetch(id);
+  };
+  await sendDueReminders(client);
+  assert.ok(sent[0].content.includes(`<t:${Math.floor(dueAt / 1000)}:f>`), sent[0].content);
+});
+
+// Reminders stored before the 1900 character limit can be longer.
+test('cuts the text of a long late reminder, never the late notice', async () => {
   storeReminder(-DAY, { text: 'a'.repeat(1950) });
   await sendDueReminders(client);
-  assert.ok(sent[0].content.length <= 2000);
-  assert.ok(sent[0].content.includes('a'.repeat(1950)));
+  assert.equal(sent[0].content.length, 2000);
+  assert.match(sent[0].content, /^<@4> Reminder: a+\n-# Sorry, this is late\. It was due <t:\d+:f>\.$/);
 });
 
 test('sends up to 7 days late, then deletes without sending', async () => {
@@ -147,23 +199,32 @@ test('does not send again when Redis fails to delete a sent reminder', async () 
   assert.equal(store.size, 0);
 });
 
-test('lets Discord drop a repeat of a message it already posted', async () => {
-  storeReminder(-1000, { userId: '398161771476549654' });
-  const posted = new Set();
-  let calls = 0;
-  client.channels.fetch = async () => ({
-    // Discord posts the message, but the first answer is lost.
-    send: async ({ nonce, enforceNonce }) => {
-      assert.ok(nonce.length <= 25);
-      posted.add(enforceNonce ? nonce : calls);
-      if (++calls === 1) throw new Error('timeout');
-    },
+// Discord remembers a nonce for a few minutes only.
+for (const [name, outage, messages] of [
+  ['Discord drops a repeat sent at the next check', 5000, 1],
+  ['a repeat after a long outage is posted twice, rather than never', 60 * MINUTE, 2],
+]) {
+  test(`when the answer of Discord is lost, ${name}`, async () => {
+    mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    storeReminder(-1000, { userId: '398161771476549654' });
+    const posted = [];
+    let calls = 0;
+    client.channels.fetch = async () => ({
+      send: async ({ nonce, enforceNonce }) => {
+        assert.ok(nonce.length <= 25);
+        const known = posted.some((message) => message.nonce === nonce && Date.now() - message.at < 5 * MINUTE);
+        if (!enforceNonce || !known) posted.push({ nonce, at: Date.now() });
+        if (++calls === 1) throw new Error('timeout');
+      },
+    });
+    await sendDueReminders(client);
+    mock.timers.setTime(Date.now() + outage);
+    await sendDueReminders(client);
+    assert.equal(calls, 2);
+    assert.equal(posted.length, messages);
+    assert.equal(store.size, 0);
   });
-  await sendDueReminders(client);
-  await sendDueReminders(client);
-  assert.equal(calls, 2);
-  assert.equal(posted.size, 1);
-});
+}
 
 for (const [name, fetch] of [
   ['the channel is deleted', async () => { throw discordError(404, 10003); }],
