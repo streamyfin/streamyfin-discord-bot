@@ -70,7 +70,7 @@ async function sendReminder(client, key, lateBy) {
     const late = lateBy > LATE_AFTER_MS ? `\n-# Sorry, this is late. It was due <t:${dueAt}:f>.` : '';
     await channel.send({
       content: `<@${userId}> Reminder: ${text}${late}`.slice(0, 2000),
-      allowedMentions: { parse: [] },
+      allowedMentions: { users: [userId] },
       // If an answer of Discord is lost, the next check sends again and Discord drops the repeat.
       nonce: key.slice(-25),
       enforceNonce: true,

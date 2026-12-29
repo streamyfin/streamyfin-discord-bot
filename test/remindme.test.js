@@ -65,6 +65,12 @@ test('sends a stored reminder once it is due, and only once', async () => {
   assert.equal(store.size, 0);
 });
 
+test('can notify the person, and nobody else', async () => {
+  storeReminder(-1000, { text: '@everyone <@5>' });
+  await sendDueReminders(client);
+  assert.deepEqual(sent[0].allowedMentions, { users: ['4'] });
+});
+
 test('keeps a reminder that is not due', async () => {
   storeReminder(MINUTE);
   await sendDueReminders(client);
