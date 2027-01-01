@@ -12,6 +12,6 @@ concurrency:
 jobs:
   review:
     name: Dependency review
-    uses: streamyfin/.github/.github/workflows/dependency-review.yml@1b9654bbe722bc3b1458370ebc93029dad85e9cb # main
+    uses: streamyfin/.github/.github/workflows/dependency-review.yml@d590cf601473151e444df1896d48f68edccc1dbb # main
     permissions:
       contents: read

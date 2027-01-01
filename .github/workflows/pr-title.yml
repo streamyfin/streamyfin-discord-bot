@@ -13,7 +13,7 @@ concurrency:
 jobs:
   title:
     name: PR title
-    uses: streamyfin/.github/.github/workflows/pr-title.yml@1b9654bbe722bc3b1458370ebc93029dad85e9cb # main
+    uses: streamyfin/.github/.github/workflows/pr-title.yml@d590cf601473151e444df1896d48f68edccc1dbb # main
     permissions:
       pull-requests: read
     with:
